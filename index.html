@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Door QR Scanner</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 16px; }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; }
+    .box { margin-top: 12px; padding: 12px; border-radius: 10px; background: #f4f4f4; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h2>Scan Guest QR</h2>
+  <div id="reader"></div>
+  <div class="box" id="status">Starting camera...</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    // Your web app link (the same as SCANNER_URL in Code.gs). Ends with /exec
+    const EXEC_URL = 'https://script.google.com/macros/s/AKfycbzhodkho_5jj2VA1oWGZL0IroPvo4QX14ydmfOKR5BKbjt4pJZi8UBbc213v_vZ4lYgdg/exec';
+
+    const statusEl = document.getElementById('status');
+
+    // Full link from a new QR code, or plain code from an old QR code
+    function toCheckInUrl(raw) {
+      const text = String(raw || '').trim();
+      if (/^https?:\/\//i.test(text)) return text;
+      return EXEC_URL + '?t=' + encodeURIComponent(text);
+    }
+
+    if (typeof Html5Qrcode === 'undefined') {
+      statusEl.textContent = 'The camera library did not load. Check the internet connection and reload.';
+    } else if (EXEC_URL.indexOf('PASTE') === 0) {
+      statusEl.textContent = 'Paste your web app link into EXEC_URL first.';
+    } else {
+      let lastCode = '';
+      const scanner = new Html5Qrcode('reader');
+
+      async function startScanner() {
+        const config = { fps: 10, qrbox: 240 };
+        const onScan = decodedText => {
+          if (decodedText === lastCode) return;
+          lastCode = decodedText;
+          statusEl.textContent = 'Opening check-in...';
+          window.location.href = toCheckInUrl(decodedText);
+        };
+
+        try {
+          await scanner.start('environment', config, onScan);
+        } catch (e1) {
+          try {
+            await scanner.start({ facingMode: { exact: 'environment' } }, config, onScan);
+          } catch (e2) {
+            const cameras = await Html5Qrcode.getCameras();
+            if (!cameras || !cameras.length) throw e2;
+            const backCam = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[0];
+            await scanner.start(backCam.id, config, onScan);
+          }
+        }
+      }
+
+      startScanner()
+        .then(() => {
+          statusEl.textContent = 'Point the camera at a QR code.';
+        })
+        .catch(err => {
+          statusEl.textContent = 'Camera error: ' + (err && err.message ? err.message : err);
+        });
+    }
+  </script>
+</body>
+</html>
