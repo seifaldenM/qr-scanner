@@ -25,7 +25,10 @@
     // Full link from a new QR code, or plain code from an old QR code
     function toCheckInUrl(raw) {
       const text = String(raw || '').trim();
-      if (/^https?:\/\//i.test(text)) return text;
+      // Any link from an earlier QR code: take the guest code (t=...) and use our public scanner address
+      const m = text.match(/[?&]t=([^&#\s]+)/);
+      if (m) return EXEC_URL + '?t=' + encodeURIComponent(decodeURIComponent(m[1]));
+      // Plain code from an old QR code
       return EXEC_URL + '?t=' + encodeURIComponent(text);
     }
 
